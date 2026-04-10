@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>数独</title>
+  <style>
+    /* ===== 全局重置 ===== */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background: #F8FAFC;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 14px 12px 24px;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* ===== 游戏标题 ===== */
+    .title {
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: #1E293B;
+      letter-spacing: -0.5px;
+      margin-bottom: 12px;
+    }
+
+    /* ===== 顶部状态栏 ===== */
+    .header {
+      width: 100%;
+      max-width: 400px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    /* 计时器 */
+    .timer {
+      font-size: 1.6rem;
+      font-weight: 700;
+      color: #1E293B;
+      letter-spacing: 3px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stats {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 3px;
+    }
+
+    /* 进度百分比 */
+    .progress-pct {
+      font-size: 1.3rem;
+      font-weight: 800;
+      color: #4F46E5;
+    }
+
+    /* 错误计数 */
+    .errors {
+      font-size: 0.8rem;
+      color: #EF4444;
+      font-weight: 600;
+    }
+
+    /* ===== 进度条 ===== */
+    .progress-bar-wrap {
+      width: 100%;
+      max-width: 400px;
+      height: 5px;
+      background: #E2E8F0;
+      border-radius: 3px;
+      margin-bottom: 12px;
+      overflow: hidden;
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: #4F46E5;
+      border-radius: 3px;
+      transition: width 0.35s ease;
+    }
+
+    @keyframes pulse-bar {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.55; }
+    }
+
+    /* 进度80%以上时橙色脉冲 */
+    .progress-bar.near-done {
+      background: #F97316;
+      animation: pulse-bar 0.7s infinite;
+    }
+
+    /* ===== 棋盘 ===== */
+    .board {
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
+      grid-template-rows: repeat(9, 1fr);
+      border: 2.5px solid #1E293B;
+      border-radius: 6px;
+      overflow: hidden;
+      width: min(92vw, 400px);
+      height: min(92vw, 400px);
+      margin-bottom: 14px;
+    }
+
+    /* ===== 单格子 ===== */
+    .cell {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: clamp(13px, 3.8vw, 21px);
+      font-weight: 600;
+      cursor: pointer;
+      background: #FFFFFF;
+      border-right: 0.5px solid #CBD5E1;
+      border-bottom: 0.5px solid #CBD5E1;
+      position: relative;
+      transition: background 0.12s;
+    }
+
+    /* 3x3宫格右侧粗线（第3、6列） */
+    .cell[data-col="2"],
+    .cell[data-col="5"] {
+      border-right: 2.5px solid #475569;
+    }
+
+    /* 3x3宫格下侧粗线（第3、6行） */
+    .cell[data-row="2"],
+    .cell[data-row="5"] {
+      border-bottom: 2.5px solid #475569;
+    }
+
+    /* 给定数字（题目预置） */
+    .cell.given {
+      color: #1E293B;
+      background: #F1F5F9;
+    }
+
+    /* 用户填入正确的数字 */
+    .cell.user-correct {
+      color: #4F46E5;
+    }
+
+    /* 提示填入的数字（灰色区分） */
+    .cell.hint-filled {
+      color: #94A3B8;
+    }
+
+    /* 选中高亮 */
+    .cell.selected {
+      background: #EEF2FF !important;
+      outline: 2.5px solid #4F46E5;
+      outline-offset: -2px;
+      z-index: 2;
+    }
+
+    /* 同行/列/宫高亮 */
+    .cell.related {
+      background: #F5F3FF;
+    }
+
+    /* 同数字高亮 */
+    .cell.same-num {
+      background: #C7D2FE;
+    }
+
+    /* ===== 填对动画：scale 放大 + 绿色闪烁 ===== */
+    @keyframes correct-flash {
+      0%   { transform: scale(1);   background: #FFFFFF; }
+      25%  { transform: scale(1.35); background: #BBF7D0; }
+      55%  { transform: scale(1.15); background: #86EFAC; }
+      100% { transform: scale(1);   background: #FFFFFF; }
+    }
+
+    .cell.anim-correct {
+      animation: correct-flash 0.42s ease-out forwards;
+      z-index: 3;
+    }
+
+    /* ===== 填错动画：左右抖动 + 红色背景 ===== */
+    @keyframes shake {
+      0%   { transform: translateX(0);   background: #FFFFFF; }
+      18%  { transform: translateX(-5px); background: #FEE2E2; }
+      36%  { transform: translateX(5px);  background: #FEE2E2; }
+      54%  { transform: translateX(-4px); background: #FEE2E2; }
+      72%  { transform: translateX(4px);  background: #FEE2E2; }
+      90%  { transform: translateX(-1px); background: #FEE2E2; }
+      100% { transform: translateX(0);   background: #FFFFFF; }
+    }
+
+    .cell.anim-error {
+      animation: shake 0.42s ease-out forwards;
+      color: #EF4444 !important;
+      z-index: 3;
+    }
+
+    /* ===== 数字盘 ===== */
+    .numpad {
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
+      gap: 6px;
+      width: min(92vw, 400px);
+      margin-bottom: 12px;
+    }
+
+    .num-btn {
+      aspect-ratio: 1;
+      border: none;
+      border-radius: 8px;
+      background: #E0E7FF;
+      color: #4F46E5;
+      font-size: clamp(15px, 3.8vw, 22px);
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: transform 0.1s, background 0.1s;
+    }
+
+    .num-btn:active {
+      transform: scale(0.88);
+    }
+
+    /* 当前选中格子的数字高亮 */
+    .num-btn.active-num {
+      background: #4F46E5;
+      color: #FFFFFF;
+    }
+
+    /* ===== 操作按钮行 ===== */
+    .actions {
+      display: flex;
+      gap: 10px;
+      width: min(92vw, 400px);
+    }
+
+    .action-btn {
+      flex: 1;
+      padding: 10px 6px;
+      border: 2px solid #E2E8F0;
+      border-radius: 10px;
+      background: #FFFFFF;
+      color: #475569;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: border-color 0.15s, color 0.15s;
+    }
+
+    .action-btn:hover {
+      border-color: #4F46E5;
+      color: #4F46E5;
+    }
+
+    .action-btn.erase {
+      border-color: #FDBA74;
+      color: #F97316;
+    }
+
+    .action-btn.erase:hover {
+      border-color: #F97316;
+    }
+
+    /* ===== 弹窗 ===== */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 200;
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+    }
+
+    .modal {
+      background: #FFFFFF;
+      border-radius: 20px;
+      padding: 36px 28px 28px;
+      max-width: 320px;
+      width: 88%;
+      text-align: center;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.18);
+    }
+
+    .modal-icon {
+      font-size: 3.2rem;
+      line-height: 1;
+      margin-bottom: 10px;
+    }
+
+    .modal-title {
+      font-size: 1.55rem;
+      font-weight: 800;
+      color: #1E293B;
+      margin-bottom: 6px;
+    }
+
+    .modal-time {
+      font-size: 2.8rem;
+      font-weight: 800;
+      color: #4F46E5;
+      letter-spacing: 2px;
+      margin: 10px 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .modal-compare {
+      font-size: 0.92rem;
+      color: #64748B;
+      margin-bottom: 24px;
+      min-height: 1.4em;
+    }
+
+    .modal-compare .better {
+      color: #10B981;
+      font-weight: 700;
+    }
+
+    .modal-compare .worse {
+      color: #EF4444;
+      font-weight: 700;
+    }
+
+    .modal-btn {
+      background: #4F46E5;
+      color: #FFFFFF;
+      border: none;
+      border-radius: 12px;
+      padding: 13px 0;
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      width: 100%;
+      transition: background 0.15s;
+    }
+
+    .modal-btn:hover {
+      background: #4338CA;
+    }
+
+    .modal-btn.fail-btn {
+      background: #EF4444;
+    }
+
+    .modal-btn.fail-btn:hover {
+      background: #DC2626;
+    }
+
+    /* 失败弹窗的时间显示 */
+    .modal-fail-info {
+      font-size: 0.92rem;
+      color: #64748B;
+      margin-bottom: 20px;
+    }
+
+    /* 通用隐藏类 */
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="title">数独</div>
+
+  <!-- 顶部状态栏：计时器 + 进度 + 错误数 -->
+  <div class="header">
+    <div class="timer" id="timer">00:00</div>
+    <div class="stats">
+      <div class="progress-pct" id="progressPct">0%</div>
+      <div class="errors" id="errorDisp">❌ 0 / 3</div>
+    </div>
+  </div>
+
+  <!-- 进度条 -->
+  <div class="progress-bar-wrap">
+    <div class="progress-bar" id="progressBar"></div>
+  </div>
+
+  <!-- 9×9 棋盘 -->
+  <div class="board" id="board"></div>
+
+  <!-- 数字盘 1-9 -->
+  <div class="numpad" id="numpad"></div>
+
+  <!-- 操作按钮：擦除 / 提示 / 新游戏 -->
+  <div class="actions">
+    <button class="action-btn erase" id="eraseBtn">擦除</button>
+    <button class="action-btn" id="hintBtn">提示</button>
+    <button class="action-btn" id="newGameBtn">新游戏</button>
+  </div>
+
+  <!-- 胜利弹窗 -->
+  <div class="modal-overlay hidden" id="winModal">
+    <div class="modal">
+      <div class="modal-icon">🎉</div>
+      <div class="modal-title">恭喜完成！</div>
+      <div class="modal-time" id="winTime"></div>
+      <div class="modal-compare" id="winCompare"></div>
+      <button class="modal-btn" id="winNewGameBtn">再来一局</button>
+    </div>
+  </div>
+
+  <!-- 失败弹窗 -->
+  <div class="modal-overlay hidden" id="loseModal">
+    <div class="modal">
+      <div class="modal-icon">😔</div>
+      <div class="modal-title">游戏结束</div>
+      <div class="modal-fail-info">错误次数达到上限（3次）</div>
+      <button class="modal-btn fail-btn" id="loseNewGameBtn">重新开始</button>
+    </div>
+  </div>
+
+<script>
+// ============================================================
+// 数独生成算法
+// ============================================================
+
+// Fisher-Yates 洗牌算法
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+// 校验某位置填入某数字是否符合数独规则
+function isValidPlacement(grid, row, col, num) {
+  // 检查行
+  for (let c = 0; c < 9; c++) {
+    if (grid[row][c] === num) return false;
+  }
+  // 检查列
+  for (let r = 0; r < 9; r++) {
+    if (grid[r][col] === num) return false;
+  }
+  // 检查 3×3 宫格
+  const boxR = Math.floor(row / 3) * 3;
+  const boxC = Math.floor(col / 3) * 3;
+  for (let r = boxR; r < boxR + 3; r++) {
+    for (let c = boxC; c < boxC + 3; c++) {
+      if (grid[r][c] === num) return false;
+    }
+  }
+  return true;
+}
+
+// 递归回溯填充完整解
+function fillGrid(grid) {
+  for (let row = 0; row < 9; row++) {
+    for (let col = 0; col < 9; col++) {
+      if (grid[row][col] !== 0) continue;
+      const nums = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+      for (const num of nums) {
+        if (isValidPlacement(grid, row, col, num)) {
+          grid[row][col] = num;
+          if (fillGrid(grid)) return true;
+          grid[row][col] = 0;
+        }
+      }
+      return false;
+    }
+  }
+  return true;
+}
+
+// 生成完整数独解
+function generateSolution() {
+  const grid = Array.from({ length: 9 }, () => Array(9).fill(0));
+  fillGrid(grid);
+  return grid;
+}
+
+// 从完整解中挖空，生成 Easy 题目（保留约 36 个线索）
+function createPuzzle(solution) {
+  const puzzle = solution.map(row => [...row]);
+  const indices = shuffle([...Array(81).keys()]);
+  let removed = 0;
+  for (const idx of indices) {
+    if (removed >= 45) break;
+    puzzle[Math.floor(idx / 9)][idx % 9] = 0;
+    removed++;
+  }
+  return puzzle;
+}
+
+// ============================================================
+// 游戏状态
+// ============================================================
+let solution = [];        // 完整解
+let puzzle = [];          // 题目（0 表示空格）
+let userGrid = [];        // 用户当前填写网格
+let givenSet = new Set(); // 题目给定格子的线性索引集合
+let selectedIdx = -1;     // 当前选中格子线性索引（-1 表示无）
+let errorCount = 0;       // 当前错误次数
+let totalEmpty = 0;       // 总空格数
+let filledCount = 0;      // 已正确填入数量
+let elapsed = 0;          // 已用秒数
+let timerInterval = null; // 计时器句柄
+let gameOver = false;     // 游戏是否已结束
+
+// ============================================================
+// 初始化 / 新游戏
+// ============================================================
+function newGame() {
+  // 停止旧计时器
+  if (timerInterval) {
+    clearInterval(timerInterval);
+    timerInterval = null;
+  }
+
+  // 生成题目
+  solution = generateSolution();
+  puzzle = createPuzzle(solution);
+  userGrid = puzzle.map(row => [...row]);
+
+  // 统计给定格子与空格数量
+  givenSet.clear();
+  totalEmpty = 0;
+  filledCount = 0;
+  for (let i = 0; i < 81; i++) {
+    const r = Math.floor(i / 9);
+    const c = i % 9;
+    if (puzzle[r][c] !== 0) {
+      givenSet.add(i);
+    } else {
+      totalEmpty++;
+    }
+  }
+
+  // 重置状态
+  selectedIdx = -1;
+  errorCount = 0;
+  elapsed = 0;
+  gameOver = false;
+
+  // 隐藏弹窗
+  document.getElementById('winModal').classList.add('hidden');
+  document.getElementById('loseModal').classList.add('hidden');
+
+  renderBoard();
+  updateStatus();
+  updateTimer();
+
+  // 启动计时器（每秒 +1）
+  timerInterval = setInterval(() => {
+    elapsed++;
+    updateTimer();
+  }, 1000);
+}
+
+// ============================================================
+// 渲染棋盘
+// ============================================================
+function renderBoard() {
+  const board = document.getElementById('board');
+  board.innerHTML = '';
+
+  for (let i = 0; i < 81; i++) {
+    const row = Math.floor(i / 9);
+    const col = i % 9;
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    cell.dataset.idx = i;
+    cell.dataset.row = row;
+    cell.dataset.col = col;
+
+    const val = userGrid[row][col];
+    if (val !== 0) cell.textContent = val;
+
+    if (givenSet.has(i)) {
+      cell.classList.add('given');
+    }
+
+    // 绑定点击事件
+    cell.addEventListener('click', () => onCellClick(i));
+    board.appendChild(cell);
+  }
+}
+
+// ============================================================
+// 渲染数字盘
+// ============================================================
+function renderNumpad() {
+  const numpad = document.getElementById('numpad');
+  numpad.innerHTML = '';
+  for (let n = 1; n <= 9; n++) {
+    const btn = document.createElement('button');
+    btn.className = 'num-btn';
+    btn.textContent = n;
+    btn.dataset.num = n;
+    btn.addEventListener('click', () => onNumInput(n));
+    numpad.appendChild(btn);
+  }
+}
+
+// ============================================================
+// 点击格子：更新选中索引并刷新高亮
+// ============================================================
+function onCellClick(idx) {
+  if (gameOver) return;
+  selectedIdx = idx;
+  refreshHighlight();
+}
+
+// ============================================================
+// 高亮逻辑：选中格、同行/列/宫、同数字
+// ============================================================
+function refreshHighlight() {
+  const cells = document.querySelectorAll('.cell');
+  const selRow = Math.floor(selectedIdx / 9);
+  const selCol = selectedIdx % 9;
+  const selBoxR = Math.floor(selRow / 3);
+  const selBoxC = Math.floor(selCol / 3);
+  const selVal = (selectedIdx >= 0) ? userGrid[selRow][selCol] : 0;
+
+  cells.forEach(cell => {
+    cell.classList.remove('selected', 'related', 'same-num');
+    const idx = parseInt(cell.dataset.idx);
+    const r = Math.floor(idx / 9);
+    const c = idx % 9;
+
+    if (idx === selectedIdx) {
+      cell.classList.add('selected');
+      return;
+    }
+
+    // 同行、同列、同宫
+    const inSameBox = Math.floor(r / 3) === selBoxR && Math.floor(c / 3) === selBoxC;
+    if (r === selRow || c === selCol || inSameBox) {
+      cell.classList.add('related');
+    }
+
+    // 同数字高亮（仅当选中格有数字时）
+    if (selVal !== 0 && userGrid[r][c] === selVal) {
+      cell.classList.add('same-num');
+    }
+  });
+
+  // 数字盘高亮当前选中格的数字
+  document.querySelectorAll('.num-btn').forEach(btn => {
+    const n = parseInt(btn.dataset.num);
+    btn.classList.toggle('active-num', n === selVal);
+  });
+}
+
+// ============================================================
+// 数字输入
+// ============================================================
+function onNumInput(num) {
+  if (gameOver || selectedIdx === -1) return;
+  if (givenSet.has(selectedIdx)) return;
+
+  const row = Math.floor(selectedIdx / 9);
+  const col = selectedIdx % 9;
+
+  // 已正确填入的格子不允许再改
+  if (userGrid[row][col] !== 0 && userGrid[row][col] === solution[row][col]) return;
+
+  const correct = solution[row][col];
+  const cell = document.querySelector(`.cell[data-idx="${selectedIdx}"]`);
+
+  if (num === correct) {
+    // 填对：更新状态，触发正确动画
+    userGrid[row][col] = num;
+    cell.textContent = num;
+    cell.classList.remove('hint-filled');
+    cell.classList.add('user-correct');
+    triggerAnim(cell, 'anim-correct');
+    filledCount++;
+    updateStatus();
+    refreshHighlight();
+
+    // 检测胜利
+    if (filledCount === totalEmpty) {
+      setTimeout(showWin, 480);
+    }
+  } else {
+    // 填错：触发抖动动画，错误计数 +1
+    errorCount++;
+    triggerAnim(cell, 'anim-error');
+    updateStatus();
+
+    if (errorCount >= 3) {
+      setTimeout(showLose, 480);
+    }
+  }
+}
+
+// ============================================================
+// 擦除当前格子
+// ============================================================
+function eraseCell() {
+  if (gameOver || selectedIdx === -1) return;
+  if (givenSet.has(selectedIdx)) return;
+
+  const row = Math.floor(selectedIdx / 9);
+  const col = selectedIdx % 9;
+
+  // 已正确填入的格子不允许擦除
+  if (userGrid[row][col] !== 0 && userGrid[row][col] === solution[row][col]) return;
+
+  userGrid[row][col] = 0;
+  const cell = document.querySelector(`.cell[data-idx="${selectedIdx}"]`);
+  cell.textContent = '';
+  cell.classList.remove('user-correct', 'hint-filled', 'anim-error', 'anim-correct');
+  refreshHighlight();
+}
+
+// ============================================================
+// 提示：直接填入正确答案（灰色显示，不计入错误）
+// ============================================================
+function hint() {
+  if (gameOver || selectedIdx === -1) return;
+  if (givenSet.has(selectedIdx)) return;
+
+  const row = Math.floor(selectedIdx / 9);
+  const col = selectedIdx % 9;
+
+  // 已正确则无需提示
+  if (userGrid[row][col] === solution[row][col] && userGrid[row][col] !== 0) return;
+
+  const correct = solution[row][col];
+  userGrid[row][col] = correct;
+
+  const cell = document.querySelector(`.cell[data-idx="${selectedIdx}"]`);
+  cell.textContent = correct;
+  cell.classList.remove('user-correct', 'anim-error');
+  cell.classList.add('hint-filled');
+
+  filledCount++;
+  updateStatus();
+  refreshHighlight();
+
+  if (filledCount === totalEmpty) {
+    setTimeout(showWin, 480);
+  }
+}
+
+// ============================================================
+// 触发 CSS 动画（先移除再重新添加，强制重绘）
+// ============================================================
+function triggerAnim(cell, animClass) {
+  cell.classList.remove('anim-correct', 'anim-error');
+  void cell.offsetWidth; // 强制浏览器重绘
+  cell.classList.add(animClass);
+  // 动画结束后自动移除类
+  cell.addEventListener('animationend', () => cell.classList.remove(animClass), { once: true });
+}
+
+// ============================================================
+// 更新进度百分比与错误计数显示
+// ============================================================
+function updateStatus() {
+  const pct = totalEmpty > 0 ? Math.round((filledCount / totalEmpty) * 100) : 0;
+  document.getElementById('progressPct').textContent = pct + '%';
+  document.getElementById('errorDisp').textContent = '❌ ' + errorCount + ' / 3';
+
+  const bar = document.getElementById('progressBar');
+  bar.style.width = pct + '%';
+  bar.classList.toggle('near-done', pct >= 80);
+}
+
+// ============================================================
+// 更新计时器显示
+// ============================================================
+function updateTimer() {
+  document.getElementById('timer').textContent = formatTime(elapsed);
+}
+
+// ============================================================
+// 秒数格式化为 mm:ss
+// ============================================================
+function formatTime(sec) {
+  const m = String(Math.floor(sec / 60)).padStart(2, '0');
+  const s = String(sec % 60).padStart(2, '0');
+  return m + ':' + s;
+}
+
+// ============================================================
+// 显示胜利弹窗，与历史最佳对比
+// ============================================================
+function showWin() {
+  clearInterval(timerInterval);
+  timerInterval = null;
+  gameOver = true;
+
+  const bestKey = 'sudoku_best_easy';
+  const prevBestRaw = localStorage.getItem(bestKey);
+
+  document.getElementById('winTime').textContent = formatTime(elapsed);
+
+  let compareHTML = '';
+  if (prevBestRaw === null) {
+    // 首次完成
+    compareHTML = '🏆 首次完成！已记录最佳时间';
+    localStorage.setItem(bestKey, elapsed);
+  } else {
+    const prev = parseInt(prevBestRaw, 10);
+    if (elapsed < prev) {
+      // 创造新纪录
+      const diff = prev - elapsed;
+      compareHTML = `<span class="better">↑ 比上次快 ${formatTime(diff)}！新纪录！</span>`;
+      localStorage.setItem(bestKey, elapsed);
+    } else if (elapsed === prev) {
+      compareHTML = '与最佳时间持平！';
+    } else {
+      // 慢于最佳
+      const diff = elapsed - prev;
+      compareHTML = `<span class="worse">↓ 比最佳慢 ${formatTime(diff)}</span>（最佳：${formatTime(prev)}）`;
+    }
+  }
+
+  document.getElementById('winCompare').innerHTML = compareHTML;
+  document.getElementById('winModal').classList.remove('hidden');
+}
+
+// ============================================================
+// 显示失败弹窗
+// ============================================================
+function showLose() {
+  clearInterval(timerInterval);
+  timerInterval = null;
+  gameOver = true;
+  document.getElementById('loseModal').classList.remove('hidden');
+}
+
+// ============================================================
+// 键盘输入支持
+// ============================================================
+document.addEventListener('keydown', (e) => {
+  if (gameOver) return;
+
+  // 数字 1-9
+  if (/^[1-9]$/.test(e.key)) {
+    onNumInput(parseInt(e.key, 10));
+    return;
+  }
+
+  // 退格 / Delete / 0 → 擦除
+  if (e.key === 'Backspace' || e.key === 'Delete' || e.key === '0') {
+    eraseCell();
+    return;
+  }
+
+  // 方向键移动选中格
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+    e.preventDefault();
+    if (selectedIdx === -1) {
+      selectedIdx = 0;
+    } else {
+      const row = Math.floor(selectedIdx / 9);
+      const col = selectedIdx % 9;
+      if (e.key === 'ArrowUp'    && row > 0) selectedIdx -= 9;
+      if (e.key === 'ArrowDown'  && row < 8) selectedIdx += 9;
+      if (e.key === 'ArrowLeft'  && col > 0) selectedIdx -= 1;
+      if (e.key === 'ArrowRight' && col < 8) selectedIdx += 1;
+    }
+    refreshHighlight();
+  }
+});
+
+// ============================================================
+// 按钮事件绑定
+// ============================================================
+document.getElementById('eraseBtn').addEventListener('click', eraseCell);
+document.getElementById('hintBtn').addEventListener('click', hint);
+document.getElementById('newGameBtn').addEventListener('click', newGame);
+document.getElementById('winNewGameBtn').addEventListener('click', newGame);
+document.getElementById('loseNewGameBtn').addEventListener('click', newGame);
+
+// ============================================================
+// 启动游戏
+// ============================================================
+renderNumpad();
+newGame();
+</script>
+</body>
+</html>
