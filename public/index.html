@@ -5,6 +5,80 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>数独</title>
   <style>
+    /* ===== CSS 变量：浅色主题（默认） ===== */
+    :root {
+      --bg: #F8FAFC;
+      --surface: #FFFFFF;
+      --surface-alt: #F1F5F9;
+      --surface-locked: #F8FAFC;
+      --surface-modal: #FFFFFF;
+
+      --border-light: #E2E8F0;
+      --border-medium: #CBD5E1;
+      --border-heavy: #475569;
+      --board-border: #1E293B;
+
+      --text-primary: #1E293B;
+      --text-secondary: #64748B;
+      --text-muted: #94A3B8;
+
+      --cell-bg: #FFFFFF;
+      --cell-given-bg: #F1F5F9;
+      --cell-given-color: #1E293B;
+      --cell-user-color: #4F46E5;
+      --cell-hint-color: #94A3B8;
+      --cell-selected-bg: #EEF2FF;
+      --cell-selected-outline: #4F46E5;
+      --cell-related-bg: #F5F3FF;
+      --cell-same-bg: #C7D2FE;
+
+      --numpad-btn-bg: #E0E7FF;
+      --numpad-btn-color: #4F46E5;
+
+      --action-bg: #FFFFFF;
+      --action-border: #E2E8F0;
+      --action-color: #475569;
+
+      --progress-track: #E2E8F0;
+    }
+
+    /* ===== CSS 变量：深色主题 ===== */
+    body[data-theme="dark"] {
+      --bg: #1a1a2e;
+      --surface: #16213e;
+      --surface-alt: #1e2d50;
+      --surface-locked: #141428;
+      --surface-modal: #16213e;
+
+      --border-light: #2d3a5c;
+      --border-medium: #334466;
+      --border-heavy: #4a6080;
+      --board-border: #4a6080;
+
+      --text-primary: #e2e8f0;
+      --text-secondary: #94a3b8;
+      --text-muted: #4a5568;
+
+      --cell-bg: #16213e;
+      --cell-given-bg: #1e2d50;
+      --cell-given-color: #e2e8f0;
+      --cell-user-color: #a5b4fc;
+      --cell-hint-color: #4a5568;
+      --cell-selected-bg: #1e3a6e;
+      --cell-selected-outline: #6366f1;
+      --cell-related-bg: #1a2d55;
+      --cell-same-bg: #253d6e;
+
+      --numpad-btn-bg: #1e3060;
+      --numpad-btn-color: #a5b4fc;
+
+      --action-bg: #16213e;
+      --action-border: #2d3a5c;
+      --action-color: #94a3b8;
+
+      --progress-track: #2d3a5c;
+    }
+
     /* ===== 全局重置 ===== */
     * {
       box-sizing: border-box;
@@ -14,7 +88,7 @@
     }
 
     body {
-      background: #F8FAFC;
+      background: var(--bg);
       font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
       display: flex;
       flex-direction: column;
@@ -23,15 +97,46 @@
       padding: 14px 12px 24px;
       user-select: none;
       -webkit-user-select: none;
+      transition: background-color 300ms ease;
+    }
+
+    /* ===== 右上角固定按钮区 ===== */
+    .top-controls {
+      position: fixed;
+      top: 12px;
+      right: 12px;
+      display: flex;
+      gap: 8px;
+      z-index: 400;
+    }
+
+    .icon-btn {
+      width: 38px;
+      height: 38px;
+      border: none;
+      border-radius: 10px;
+      background: var(--surface);
+      font-size: 1.15rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+      transition: background-color 300ms ease, transform 0.1s;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.88);
     }
 
     /* ===== 游戏标题 ===== */
     .title {
       font-size: 1.5rem;
       font-weight: 800;
-      color: #1E293B;
+      color: var(--text-primary);
       letter-spacing: -0.5px;
       margin-bottom: 4px;
+      transition: color 300ms ease;
     }
 
     /* 难度徽章 */
@@ -48,6 +153,11 @@
     .diff-badge.hard   { background: #FEF3C7; color: #D97706; }
     .diff-badge.expert { background: #FCE7F3; color: #DB2777; }
 
+    body[data-theme="dark"] .diff-badge.easy   { background: #064E3B; color: #34D399; }
+    body[data-theme="dark"] .diff-badge.normal { background: #1e3a5f; color: #60a5fa; }
+    body[data-theme="dark"] .diff-badge.hard   { background: #451a03; color: #fbbf24; }
+    body[data-theme="dark"] .diff-badge.expert { background: #4a044e; color: #f472b6; }
+
     /* ===== 顶部状态栏 ===== */
     .header {
       width: 100%;
@@ -62,9 +172,10 @@
     .timer {
       font-size: 1.6rem;
       font-weight: 700;
-      color: #1E293B;
+      color: var(--text-primary);
       letter-spacing: 3px;
       font-variant-numeric: tabular-nums;
+      transition: color 300ms ease;
     }
 
     .stats {
@@ -93,10 +204,11 @@
       width: 100%;
       max-width: 400px;
       height: 5px;
-      background: #E2E8F0;
+      background: var(--progress-track);
       border-radius: 3px;
       margin-bottom: 12px;
       overflow: hidden;
+      transition: background-color 300ms ease;
     }
 
     .progress-bar {
@@ -112,7 +224,6 @@
       50% { opacity: 0.55; }
     }
 
-    /* 进度80%以上时橙色脉冲 */
     .progress-bar.near-done {
       background: #F97316;
       animation: pulse-bar 0.7s infinite;
@@ -123,12 +234,13 @@
       display: grid;
       grid-template-columns: repeat(9, 1fr);
       grid-template-rows: repeat(9, 1fr);
-      border: 2.5px solid #1E293B;
+      border: 2.5px solid var(--board-border);
       border-radius: 6px;
       overflow: hidden;
       width: min(92vw, 400px);
       height: min(92vw, 400px);
       margin-bottom: 14px;
+      transition: border-color 300ms ease;
     }
 
     /* ===== 单格子 ===== */
@@ -139,65 +251,65 @@
       font-size: clamp(13px, 3.8vw, 21px);
       font-weight: 600;
       cursor: pointer;
-      background: #FFFFFF;
-      border-right: 0.5px solid #CBD5E1;
-      border-bottom: 0.5px solid #CBD5E1;
+      background: var(--cell-bg);
+      border-right: 0.5px solid var(--border-medium);
+      border-bottom: 0.5px solid var(--border-medium);
       position: relative;
       transition: background 0.12s;
     }
 
-    /* 3x3宫格右侧粗线（第3、6列） */
+    /* 3x3 宫格右侧粗线 */
     .cell[data-col="2"],
     .cell[data-col="5"] {
-      border-right: 2.5px solid #475569;
+      border-right: 2.5px solid var(--border-heavy);
     }
 
-    /* 3x3宫格下侧粗线（第3、6行） */
+    /* 3x3 宫格下侧粗线 */
     .cell[data-row="2"],
     .cell[data-row="5"] {
-      border-bottom: 2.5px solid #475569;
+      border-bottom: 2.5px solid var(--border-heavy);
     }
 
-    /* 给定数字（题目预置） */
+    /* 给定数字 */
     .cell.given {
-      color: #1E293B;
-      background: #F1F5F9;
+      color: var(--cell-given-color);
+      background: var(--cell-given-bg);
     }
 
-    /* 用户填入正确的数字 */
+    /* 用户填入正确 */
     .cell.user-correct {
-      color: #4F46E5;
+      color: var(--cell-user-color);
     }
 
-    /* 提示填入的数字（灰色区分） */
+    /* 提示填入 */
     .cell.hint-filled {
-      color: #94A3B8;
+      color: var(--cell-hint-color);
     }
 
     /* 选中高亮 */
     .cell.selected {
-      background: #EEF2FF !important;
-      outline: 2.5px solid #4F46E5;
+      background: var(--cell-selected-bg) !important;
+      outline: 2.5px solid var(--cell-selected-outline);
       outline-offset: -2px;
       z-index: 2;
     }
 
     /* 同行/列/宫高亮 */
     .cell.related {
-      background: #F5F3FF;
+      background: var(--cell-related-bg);
     }
 
     /* 同数字高亮 */
     .cell.same-num {
-      background: #C7D2FE;
+      background: var(--cell-same-bg);
     }
 
-    /* ===== 填对动画：scale 放大 + 绿色闪烁 ===== */
+    /* ===== 填对动画 ===== */
     @keyframes correct-flash {
-      0%   { transform: scale(1);   background: #FFFFFF; }
+      0%   { transform: scale(1);    background: var(--cell-bg); }
       25%  { transform: scale(1.35); background: #BBF7D0; }
       55%  { transform: scale(1.15); background: #86EFAC; }
-      100% { transform: scale(1);   background: #FFFFFF; }
+      100% { transform: scale(1);    background: var(--cell-bg); }
     }
 
     .cell.anim-correct {
@@ -205,15 +317,15 @@
       z-index: 3;
     }
 
-    /* ===== 填错动画：左右抖动 + 红色背景 ===== */
+    /* ===== 填错动画 ===== */
     @keyframes shake {
-      0%   { transform: translateX(0);   background: #FFFFFF; }
+      0%   { transform: translateX(0);    background: var(--cell-bg); }
       18%  { transform: translateX(-5px); background: #FEE2E2; }
       36%  { transform: translateX(5px);  background: #FEE2E2; }
       54%  { transform: translateX(-4px); background: #FEE2E2; }
       72%  { transform: translateX(4px);  background: #FEE2E2; }
       90%  { transform: translateX(-1px); background: #FEE2E2; }
-      100% { transform: translateX(0);   background: #FFFFFF; }
+      100% { transform: translateX(0);    background: var(--cell-bg); }
     }
 
     .cell.anim-error {
@@ -235,22 +347,21 @@
       aspect-ratio: 1;
       border: none;
       border-radius: 8px;
-      background: #E0E7FF;
-      color: #4F46E5;
+      background: var(--numpad-btn-bg);
+      color: var(--numpad-btn-color);
       font-size: clamp(15px, 3.8vw, 22px);
       font-weight: 700;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
-      transition: transform 0.1s, background 0.1s;
+      transition: transform 0.1s, background-color 300ms ease, color 300ms ease;
     }
 
     .num-btn:active {
       transform: scale(0.88);
     }
 
-    /* 当前选中格子的数字高亮 */
     .num-btn.active-num {
       background: #4F46E5;
       color: #FFFFFF;
@@ -266,14 +377,14 @@
     .action-btn {
       flex: 1;
       padding: 10px 6px;
-      border: 2px solid #E2E8F0;
+      border: 2px solid var(--action-border);
       border-radius: 10px;
-      background: #FFFFFF;
-      color: #475569;
+      background: var(--action-bg);
+      color: var(--action-color);
       font-size: 0.82rem;
       font-weight: 700;
       cursor: pointer;
-      transition: border-color 0.15s, color 0.15s;
+      transition: border-color 0.15s, color 0.15s, background-color 300ms ease;
     }
 
     .action-btn:hover {
@@ -304,13 +415,14 @@
     }
 
     .modal {
-      background: #FFFFFF;
+      background: var(--surface-modal);
       border-radius: 20px;
       padding: 36px 28px 28px;
       max-width: 320px;
       width: 88%;
       text-align: center;
-      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.18);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.25);
+      transition: background-color 300ms ease;
     }
 
     .modal-icon {
@@ -322,8 +434,9 @@
     .modal-title {
       font-size: 1.55rem;
       font-weight: 800;
-      color: #1E293B;
+      color: var(--text-primary);
       margin-bottom: 6px;
+      transition: color 300ms ease;
     }
 
     .modal-time {
@@ -337,9 +450,10 @@
 
     .modal-compare {
       font-size: 0.92rem;
-      color: #64748B;
+      color: var(--text-secondary);
       margin-bottom: 24px;
       min-height: 1.4em;
+      transition: color 300ms ease;
     }
 
     .modal-compare .better {
@@ -383,22 +497,22 @@
     }
 
     .modal-btn.secondary {
-      background: #FFFFFF;
-      color: #475569;
-      border: 2px solid #E2E8F0;
+      background: var(--surface-modal);
+      color: var(--action-color);
+      border: 2px solid var(--action-border);
+      transition: border-color 0.15s, color 0.15s, background-color 300ms ease;
     }
 
     .modal-btn.secondary:hover {
       border-color: #4F46E5;
       color: #4F46E5;
-      background: #FFFFFF;
     }
 
-    /* 失败弹窗的时间显示 */
     .modal-fail-info {
       font-size: 0.92rem;
-      color: #64748B;
+      color: var(--text-secondary);
       margin-bottom: 20px;
+      transition: color 300ms ease;
     }
 
     /* 通用隐藏类 */
@@ -410,27 +524,30 @@
     .diff-overlay {
       position: fixed;
       inset: 0;
-      background: #F8FAFC;
+      background: var(--bg);
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       z-index: 300;
       padding: 20px;
+      transition: background-color 300ms ease;
     }
 
     .diff-screen-title {
       font-size: 2rem;
       font-weight: 800;
-      color: #1E293B;
+      color: var(--text-primary);
       margin-bottom: 6px;
       letter-spacing: -0.5px;
+      transition: color 300ms ease;
     }
 
     .diff-screen-sub {
       font-size: 0.9rem;
-      color: #64748B;
+      color: var(--text-secondary);
       margin-bottom: 28px;
+      transition: color 300ms ease;
     }
 
     .diff-cards {
@@ -442,14 +559,14 @@
     }
 
     .diff-card {
-      background: #FFFFFF;
-      border: 2px solid #E2E8F0;
+      background: var(--surface);
+      border: 2px solid var(--border-light);
       border-radius: 14px;
       padding: 15px 16px;
       display: flex;
       align-items: center;
       cursor: pointer;
-      transition: border-color 0.15s, transform 0.1s, box-shadow 0.15s;
+      transition: border-color 0.15s, transform 0.1s, box-shadow 0.15s, background-color 300ms ease;
     }
 
     .diff-card:hover:not(.locked) {
@@ -465,7 +582,7 @@
     .diff-card.locked {
       opacity: 0.45;
       cursor: not-allowed;
-      background: #F8FAFC;
+      background: var(--surface-locked);
     }
 
     .diff-card-icon {
@@ -483,13 +600,15 @@
     .diff-card-name {
       font-size: 1.05rem;
       font-weight: 700;
-      color: #1E293B;
+      color: var(--text-primary);
+      transition: color 300ms ease;
     }
 
     .diff-card-desc {
       font-size: 0.78rem;
-      color: #94A3B8;
+      color: var(--text-muted);
       margin-top: 2px;
+      transition: color 300ms ease;
     }
 
     .diff-card-right {
@@ -509,13 +628,14 @@
 
     .diff-card-best-label {
       font-size: 0.7rem;
-      color: #94A3B8;
+      color: var(--text-muted);
       margin-top: 1px;
+      transition: color 300ms ease;
     }
 
     .diff-card-lock {
       font-size: 1.2rem;
-      color: #CBD5E1;
+      color: var(--border-medium);
     }
 
     /* ===== 解锁 Toast ===== */
@@ -560,6 +680,12 @@
   </style>
 </head>
 <body>
+
+  <!-- 右上角：音效 + 主题切换按钮 -->
+  <div class="top-controls">
+    <button class="icon-btn" id="soundBtn" title="音效开关">🔊</button>
+    <button class="icon-btn" id="themeBtn" title="主题切换">🌙</button>
+  </div>
 
   <div class="title">数独</div>
   <div class="diff-badge hidden" id="diffBadge"></div>
@@ -634,6 +760,139 @@ const DIFFICULTIES = {
 const DIFF_ORDER = ['easy', 'normal', 'hard', 'expert'];
 
 // ============================================================
+// 主题系统
+// ============================================================
+let currentTheme = localStorage.getItem('sudoku_theme') || 'light';
+
+function applyTheme(theme) {
+  currentTheme = theme;
+  document.body.setAttribute('data-theme', theme);
+  document.getElementById('themeBtn').textContent = theme === 'dark' ? '☀️' : '🌙';
+  localStorage.setItem('sudoku_theme', theme);
+}
+
+function toggleTheme() {
+  applyTheme(currentTheme === 'dark' ? 'light' : 'dark');
+}
+
+// ============================================================
+// Web Audio 音效
+// ============================================================
+let audioCtx = null;
+let soundEnabled = localStorage.getItem('sudoku_sound') !== 'off';
+
+function getAudioCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+function updateSoundBtn() {
+  document.getElementById('soundBtn').textContent = soundEnabled ? '🔊' : '🔇';
+}
+
+function toggleSound() {
+  soundEnabled = !soundEnabled;
+  localStorage.setItem('sudoku_sound', soundEnabled ? 'on' : 'off');
+  updateSoundBtn();
+}
+
+// 填对：短促清脆的"叮"（正弦波，440Hz→880Hz，100ms）
+function playCorrect() {
+  if (!soundEnabled) return;
+  try {
+    const ctx = getAudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(440, ctx.currentTime);
+    osc.frequency.linearRampToValueAtTime(880, ctx.currentTime + 0.1);
+    gain.gain.setValueAtTime(0.3, ctx.currentTime);
+    gain.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.1);
+    osc.start(ctx.currentTime);
+    osc.stop(ctx.currentTime + 0.1);
+  } catch (e) {}
+}
+
+// 填错：低沉的"嗡"（锯齿波，200Hz，150ms，带轻微失真）
+function makeDistortionCurve(amount) {
+  const samples = 256;
+  const curve = new Float32Array(samples);
+  for (let i = 0; i < samples; i++) {
+    const x = (i * 2) / samples - 1;
+    curve[i] = ((Math.PI + amount) * x) / (Math.PI + amount * Math.abs(x));
+  }
+  return curve;
+}
+
+function playError() {
+  if (!soundEnabled) return;
+  try {
+    const ctx = getAudioCtx();
+    const osc = ctx.createOscillator();
+    const distortion = ctx.createWaveShaper();
+    const gain = ctx.createGain();
+    distortion.curve = makeDistortionCurve(50);
+    osc.connect(distortion);
+    distortion.connect(gain);
+    gain.connect(ctx.destination);
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(200, ctx.currentTime);
+    gain.gain.setValueAtTime(0.18, ctx.currentTime);
+    gain.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.15);
+    osc.start(ctx.currentTime);
+    osc.stop(ctx.currentTime + 0.15);
+  } catch (e) {}
+}
+
+// 完成一局：上升胜利音效（C→E→G→C，每音100ms，共400ms）
+function playWin() {
+  if (!soundEnabled) return;
+  try {
+    const ctx = getAudioCtx();
+    const notes = [261.63, 329.63, 392.00, 523.25]; // C4, E4, G4, C5
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.type = 'sine';
+      const start = ctx.currentTime + i * 0.1;
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(0.28, start + 0.02);
+      gain.gain.linearRampToValueAtTime(0, start + 0.1);
+      osc.start(start);
+      osc.stop(start + 0.1);
+    });
+  } catch (e) {}
+}
+
+// 解锁新难度：欢快短序列（G→A→B→高C，每音80ms）
+function playUnlock() {
+  if (!soundEnabled) return;
+  try {
+    const ctx = getAudioCtx();
+    const notes = [392.00, 440.00, 493.88, 523.25]; // G4, A4, B4, C5
+    notes.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.type = 'sine';
+      const start = ctx.currentTime + i * 0.08;
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0, start);
+      gain.gain.linearRampToValueAtTime(0.28, start + 0.015);
+      gain.gain.linearRampToValueAtTime(0, start + 0.08);
+      osc.start(start);
+      osc.stop(start + 0.08);
+    });
+  } catch (e) {}
+}
+
+// ============================================================
 // 解锁系统
 // ============================================================
 function getUnlocked() {
@@ -646,7 +905,6 @@ function saveUnlocked(set) {
   localStorage.setItem('sudoku_unlocked', JSON.stringify([...set]));
 }
 
-// 完成某难度后解锁下一档，返回新解锁的难度 key（若已解锁或无下一档则返回 null）
 function tryUnlockNext(currentDiff) {
   const idx = DIFF_ORDER.indexOf(currentDiff);
   if (idx < 0 || idx >= DIFF_ORDER.length - 1) return null;
@@ -835,7 +1093,6 @@ function newGame() {
   document.getElementById('loseModal').classList.add('hidden');
   document.getElementById('diffOverlay').classList.add('hidden');
 
-  // 更新难度徽章
   const badge = document.getElementById('diffBadge');
   badge.textContent = DIFFICULTIES[currentDiff].name + ' · ' + DIFFICULTIES[currentDiff].zhName;
   badge.className = 'diff-badge ' + currentDiff;
@@ -937,6 +1194,7 @@ function onNumInput(num) {
     cell.classList.remove('hint-filled');
     cell.classList.add('user-correct');
     triggerAnim(cell, 'anim-correct');
+    playCorrect();
     filledCount++;
     updateStatus();
     refreshHighlight();
@@ -944,6 +1202,7 @@ function onNumInput(num) {
   } else {
     errorCount++;
     triggerAnim(cell, 'anim-error');
+    playError();
     updateStatus();
     if (errorCount >= 3) setTimeout(showLose, 480);
   }
@@ -1043,6 +1302,8 @@ function showWin() {
   timerInterval = null;
   gameOver = true;
 
+  playWin();
+
   const d = DIFFICULTIES[currentDiff];
   const prevBestRaw = localStorage.getItem(d.key);
 
@@ -1067,10 +1328,12 @@ function showWin() {
   document.getElementById('winCompare').innerHTML = compareHTML;
   document.getElementById('winModal').classList.remove('hidden');
 
-  // 尝试解锁下一难度
   const newlyUnlocked = tryUnlockNext(currentDiff);
   if (newlyUnlocked) {
-    setTimeout(() => showUnlockToast(newlyUnlocked), 600);
+    setTimeout(() => {
+      showUnlockToast(newlyUnlocked);
+      playUnlock();
+    }, 600);
   }
 }
 
@@ -1116,10 +1379,14 @@ document.getElementById('winNewGameBtn').addEventListener('click', newGame);
 document.getElementById('winChangeDiffBtn').addEventListener('click', showDiffScreen);
 document.getElementById('loseRetryBtn').addEventListener('click', newGame);
 document.getElementById('loseChangeDiffBtn').addEventListener('click', showDiffScreen);
+document.getElementById('themeBtn').addEventListener('click', toggleTheme);
+document.getElementById('soundBtn').addEventListener('click', toggleSound);
 
 // ============================================================
-// 启动
+// 启动：恢复主题和音效偏好
 // ============================================================
+applyTheme(currentTheme);
+updateSoundBtn();
 renderNumpad();
 showDiffScreen();
 </script>
